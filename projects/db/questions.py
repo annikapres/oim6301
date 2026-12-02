@@ -483,6 +483,13 @@ def _(as_of, day_after_as_of, last_60_start, mo):
     return
 
 
+@app.cell
+def _(ask, mo, sql_q7):
+    result_q7 = ask(sql_q7)
+    mo.ui.table(result_q7, page_size=result_q7.height)
+    return (result_q7,)
+
+
 @app.cell(hide_code=True)
 def _(as_of, mo, period_start):
     sql_q8 = f"""
