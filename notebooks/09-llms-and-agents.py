@@ -308,6 +308,26 @@ def _(mo):
     return
 
 
+@app.cell
+def _(mo):
+    mo.md(r"""
+    A pattern nobody told it about: several names end in the same few letter groups, like *-ham* (bongham, wentham, bratham) and *-ton* (neston). Nobody wrote a rule that Massachusetts town names often end in *-ham* or *-ton* — the model found this on its own by counting which letters tend to follow which, the same way `count_next_letters` did in section 1, just with a neural network instead of a table of counts.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    Overall lower temp and more steps would create a name closest to mass town names.
+
+    At temperature = 1.0, the names are rougher than at 0.5: fewer look like real words, letter groups that don't belong together show up more often (*sharllon*, *pewock*, *cakeangn*, *boley*), and one sample is just a single letter, *a*. Raising the temperature made the model give its rarer, less likely next-letters more of a chance, so its choices stray further from what it learned.
+
+    At num_steps = 200, the names are worse rougher still, even though the temperature is back at a value closer to what trained names looked like: *chasong*, *martorton*, *furbifld*, *marm*. With only 200 steps instead of 1,000, the model has seen the town names fewer times, so it has learned fewer of the patterns, such as which letters tend to follow which and how names tend to end, that produced the better names.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
