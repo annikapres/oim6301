@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.12,<3.15"
 # dependencies = [
-#     "marimo[sql]",
+#     "marimo[sql]>=0.23.11",
 #     "duckdb",
 #     "polars",
 #     "pyarrow",
@@ -15,7 +15,7 @@
 
 import marimo
 
-__generated_with = "0.24.2"
+__generated_with = "0.25.2"
 app = marimo.App(width="medium", sql_output="polars")
 
 
@@ -197,6 +197,7 @@ def _(count_next_letters, random, town_names):
     ]
     real_towns_made = sum(made in town_names for made in made_names)
     made_names, f"{real_towns_made} of 12 are real towns"
+
     return
 
 
