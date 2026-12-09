@@ -15,7 +15,7 @@
 
 import marimo
 
-__generated_with = "0.26.1"
+__generated_with = "0.24.2"
 app = marimo.App(width="medium", sql_output="polars")
 
 
@@ -486,6 +486,26 @@ def _(mo):
     return
 
 
+@app.cell
+def _(LogisticRegression, validation_accuracy):
+    validation_accuracy(LogisticRegression(), ["days_since_last"])
+    return
+
+
+@app.cell
+def _(LogisticRegression, validation_accuracy):
+    validation_accuracy(LogisticRegression(), ["log_orders"])
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    Log of orders tells the model more: alone it reaches a validation accuracy of 0.685, against 0.634 for days since last purchase alone. Both beat the baseline's 0.51, but how many times a customer has ordered separates the two groups better than how recently they ordered.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -666,6 +686,56 @@ def _(mo):
     3. In a markdown cell, name the model you would give the marketing team, and the numbers that justify it. Compare only validation accuracies: the test customers stay aside.
 
     **Going further.** Add a feature of your own to `customer_table`, such as the number of different products a customer bought, or the average size of their orders, and see whether it helps.
+    """)
+    return
+
+
+@app.cell
+def _(more_features, validation_accuracy):
+    from sklearn.ensemble import HistGradientBoostingClassifier
+
+    validation_accuracy(HistGradientBoostingClassifier(random_state=0), more_features)
+    return (HistGradientBoostingClassifier,)
+
+
+@app.cell
+def _(
+    HistGradientBoostingClassifier,
+    accuracy_score,
+    more_features,
+    training_features,
+    validation_accuracy,
+):
+    boosted_model = HistGradientBoostingClassifier(random_state=0).fit(
+        training_features.select(more_features), training_features["bought_again"]
+    )
+    {
+        "validation": validation_accuracy(
+            HistGradientBoostingClassifier(random_state=0), more_features
+        ),
+        "training customers": round(
+            accuracy_score(
+                training_features["bought_again"],
+                boosted_model.predict(training_features.select(more_features)),
+            ),
+            3,
+        ),
+    }
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    this is smaller than the plain random forest's gap (perfect on training, about 0.64 on validation), but it is still overfitting. The model is noticeably better on the customers it trained on than on new ones, and 0.659 is the number that estimates how it would do on a new quarter.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    I would give the marketing team the logistic regression on `first_features` (recency and frequency). Its validation accuracy is 0.695, the best of the four models tried: the regularized random forest reaches 0.686, the gradient-boosted trees reach 0.659, and the plain random forest reaches about 0.64. Adding more features to the logistic regression (`more_features`) does not raise its accuracy either, so the simpler model with two features does as well as any and is the one a person can read.
     """)
     return
 
