@@ -15,7 +15,7 @@
 
 import marimo
 
-__generated_with = "0.25.2"
+__generated_with = "0.24.2"
 app = marimo.App(width="medium", sql_output="polars")
 
 
@@ -197,7 +197,6 @@ def _(count_next_letters, random, town_names):
     ]
     real_towns_made = sum(made in town_names for made in made_names)
     made_names, f"{real_towns_made} of 12 are real towns"
-
     return
 
 
@@ -321,6 +320,18 @@ def _(mo):
     A real LLM is this program at a much larger size: pieces of words in place of letters, billions of numbers in place of 4,192, and much of the text people have published in place of 351 names. Training it this way gives a model that continues documents. A second stage of training, on conversations that people wrote and rated, makes it answer questions the way ChatGPT does.
 
     **Going further.** Read Karpathy's post, then ask your agent to explain the `gpt` function line by line.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The model learned to end names with common town-like endings such as -ham, -ston, -ton, -ham, and -ley, even though it was never given those rules.
+
+    After changing temperature to 1.0: Names become more varied and less plausible, such as noudrhanf and easthbrkfilesher.
+
+    After changing training steps to 200: Names become less recognizable and noisier, such as awabdeartor, because the model had less training.
     """)
     return
 
@@ -806,6 +817,7 @@ def _():
         ("a town named like another county", "Something in Franklin, around 450k.", 450_000, "Norfolk"),
         ("part of Boston", "A condo in Dorchester for $550,000.", 550_000, "Suffolk"),
         ("no place at all", "We have two kids and about $800,000 to spend.", 800_000, None),
+        ("a price given as a range", "Somewhere in Worcester County, between $400,000 and $500,000.", 450_000, "Worcester"),
     ]
     len(TEST_SENTENCES)
     return (TEST_SENTENCES,)
@@ -866,6 +878,24 @@ def _(mo):
     2. In a markdown cell, write the count, the cost of one request, and what that cost would be if 1,000 people used your product once a day for a month.
 
     **Going further.** Write a second version of `INSTRUCTIONS`, such as one that gives an example sentence and its JSON. Run the same sentences with each version and compare the count and the cost.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    **A price given as a range.** For *"Somewhere in Worcester County, between \$400,000 and \$500,000,"* I expected $450,000 and Worcester, and the model gave exactly that: it averaged the range to the midpoint and read the county by name. That is a reasonable answer for a tax lookup, since the query needs one number, and the midpoint is a fair stand-in for the range. But my product should not hide that a range was given: a buyer who typed a range probably wants to see the tax at both ends, not just the middle. A better AI step would pull out both numbers and run the query twice.
+
+    what i added to the cell - "a price given as a range", "Somewhere in Worcester County, between $400,000 and $500,000.", 450_000, "Worcester"
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    **Count and cost.** 6 of 7 test sentences came back right. The whole test cost at most $0.0007116 for 7 requests, so one request costs about $0.0001 (a hundredth of a cent). If 1,000 people used the product once a day for a 30-day month, that is 30,000 requests, so the month would cost at most about $3.05.
     """)
     return
 
