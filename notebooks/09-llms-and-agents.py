@@ -425,7 +425,7 @@ def _():
     def text_of(model_reply):
         return "".join(block.text for block in model_reply.content if block.type == "text")
 
-    SENTENCE = "Two children, a house around 800,000 dollars, close to Boston."
+    SENTENCE = "A recent graduate from college that wants to live near Boston with a budget of $1,500 per month for rent and utilities."
     return SENTENCE, text_of
 
 
@@ -495,12 +495,41 @@ def _(MODEL, client, county_names, json, text_of):
             return {"not a JSON object": text_of(model_reply)}, model_reply
         return values, model_reply
 
-    return (ask_for_values,)
+    return INSTRUCTIONS, ask_for_values, read_json
 
 
 @app.cell
 def _(SENTENCE, ask_for_values):
     ask_for_values(SENTENCE)[0]
+    return
+
+
+@app.cell
+def _(
+    INSTRUCTIONS,
+    MODEL,
+    SENTENCE,
+    check_values,
+    client,
+    json,
+    read_json,
+    text_of,
+):
+    # A private copy of INSTRUCTIONS with "county" swapped for "town", so the
+    # original INSTRUCTIONS used by later cells is not changed.
+    _modified_instructions = INSTRUCTIONS.replace("county", "town")
+    _reply = client.messages.create(
+        model=MODEL,
+        max_tokens=300,
+        thinking={"type": "disabled"},
+        system=_modified_instructions,
+        messages=[{"role": "user", "content": SENTENCE}],
+    )
+    try:
+        _values = read_json(text_of(_reply))
+    except json.JSONDecodeError:
+        _values = {"not JSON": text_of(_reply)}
+    _values, check_values(_values)
     return
 
 
@@ -702,7 +731,7 @@ def _(mo):
 
 @app.cell
 def _(MODEL, PRIORITIES, client, text_of, towns_by_priority):
-    PRIORITY_SENTENCE = "We just want the smallest property tax bill we can find."
+    PRIORITY_SENTENCE = "We want to live somewhere people tend to make good money."
 
     def choose_priority(sentence):
         model_reply = client.messages.create(
@@ -725,6 +754,14 @@ def _(MODEL, PRIORITIES, client, text_of, towns_by_priority):
         if _label
         else "No label matched. Ask the buyer again.",
     )
+    return (choose_priority,)
+
+
+@app.cell
+def _(choose_priority):
+    NO_FIT_SENTENCE = "We want to be near a commuter rail station so we don't need a car."
+    no_fit_label = choose_priority(NO_FIT_SENTENCE)
+    no_fit_label
     return
 
 
@@ -766,7 +803,7 @@ def _(MODEL, client, norfolk_facts, numbers_not_given, text_of):
             thinking={"type": "disabled"},
             system=(
                 "Explain these facts to a home buyer in two sentences. "
-                "Use only the numbers given, and compute no new ones."
+                "Use only the numbers given."
             ),
             messages=[{"role": "user", "content": facts}],
         )
@@ -792,6 +829,59 @@ def _(mo):
     5. In `explain_result`, delete *and compute no new ones*, and run it again. Does `numbers_not_given` list anything now?
 
     **Going further.** Ask your agent to add a third value, the number of bedrooms, to the JSON and to `check_values`.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    **1.** I changed it to "A recent graduate from college that wants to live near Boston with a budget of $1,500 per month for rent and utilities." The county is one that makes sense, maldon or brighton, which is near boston in the Sufolk county.
+    """)
+    return
+
+
+@app.cell
+def _(ask_for_values, find_towns):
+    NO_PLACE_SENTENCE = "We have three kids and want good schools, with a budget around $700,000."
+    no_place_values = ask_for_values(NO_PLACE_SENTENCE)[0]
+    no_place_result = find_towns(NO_PLACE_SENTENCE)
+    no_place_values, no_place_result
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    **2.** For *"We have three kids and want good schools, with a budget around \$700,000,"* the model correctly returned `county: null`, since no town or county was named. `find_towns` caught this and returned *"Which part of Massachusetts? Name a town or a county."* instead of running the query. My product should do the same: when `county` comes back `None`, ask the buyer to name a town or county rather than guessing or showing results for every town.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    **3.** Changing `"county"` to `"town"` in `INSTRUCTIONS` made the model reply with a key named `town` instead of `county`: `{"price": null, "town": null}`. `check_values` still looks for `values.get("county")`, and since there is no `"county"` key, `.get` quietly returns `None`, the same value it would return if the buyer had truly named no place. So `check_values` did **not** catch the mismatch; it only flagged the price, which came back `null` on its own. The lesson: a check that reads a key by name can be fooled when the key itself changes, so renaming one word in the instructions silently broke the county lookup without raising an error.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    **4.** For *"We want to live somewhere people tend to make good money,"* I predicted `highest income`, and the model gave exactly that.
+
+    For *"We want to be near a commuter rail station so we don't need a car,"* which fits none of the three labels, the model did not say so: it picked `cheapest homes` anyway, a label the buyer never asked about. Nothing in `choose_priority` lets the model say *none of these fit*, because it is told to reply with exactly one label and nothing else.
+
+    To let it say that nothing fits, I would add a fourth label such as `no match` to the list in the instructions, and tell the model to reply with it when none of the real labels describe what the buyer wrote. Then `choose_priority` would treat `no match` the same way it already treats an unrecognized reply: show *"No label matched. Ask the buyer again."* instead of sorting by a column the buyer did not ask for.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    **5.** It till returns an empty list — no, it did not list anything new. The model stuck to the numbers in norfolk_facts even without the explicit "compute no new ones" instruction, because "Use only the numbers given" already tells it not to introduce new figures.
     """)
     return
 
@@ -887,7 +977,7 @@ def _(mo):
     mo.md(r"""
     **A price given as a range.** For *"Somewhere in Worcester County, between \$400,000 and \$500,000,"* I expected $450,000 and Worcester, and the model gave exactly that: it averaged the range to the midpoint and read the county by name. That is a reasonable answer for a tax lookup, since the query needs one number, and the midpoint is a fair stand-in for the range. But my product should not hide that a range was given: a buyer who typed a range probably wants to see the tax at both ends, not just the middle. A better AI step would pull out both numbers and run the query twice.
 
-    what i added to the cell - "a price given as a range", "Somewhere in Worcester County, between $400,000 and $500,000.", 450_000, "Worcester"
+    what i added to the cell"a price given as a range", "Somewhere in Worcester County, between $400,000 and $500,000.", 450_000, "Worcester"
     """)
     return
 
