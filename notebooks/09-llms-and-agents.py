@@ -15,7 +15,7 @@
 
 import marimo
 
-__generated_with = "0.24.2"
+__generated_with = "0.25.2"
 app = marimo.App(width="medium", sql_output="polars")
 
 
@@ -197,13 +197,30 @@ def _(count_next_letters, random, town_names):
     ]
     real_towns_made = sum(made in town_names for made in made_names)
     made_names, f"{real_towns_made} of 12 are real towns"
+
     return
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    a person would need to know if the town exists in mass, like they could live here or they could also look it up online.
+    **1.** With 1 letter of context, 0 of 12 made-up names are real towns; with 3 letters, 3 of 12 are real towns in this run (`georgetown`, `blackstone`, `templeton`). More letters of context means the model copies longer real chunks, so it lands on real towns more often, which matches my prediction of *more* real towns.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    **2.** At `TEMPERATURE = 0.3` (1 letter of context) the names are short and plain: `m, wan, bon, burton, werin`. At `TEMPERATURE = 2.0` the names are long and jumbled: `gashfinachestin, nblepexfonen`. Low temperature makes the model stick to the most common next letter, so names are short and safe; high temperature gives rare letters more of a chance, so names run on and look like noise.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    **3.** `wale` (not a real town; `wales` is) sounds like it could be a Massachusetts town. To tell it is not one, a person would need to already know the list of 351 real town names, since nothing about its spelling marks it as fake.
     """)
     return
 
@@ -304,26 +321,6 @@ def _(mo):
     A real LLM is this program at a much larger size: pieces of words in place of letters, billions of numbers in place of 4,192, and much of the text people have published in place of 351 names. Training it this way gives a model that continues documents. A second stage of training, on conversations that people wrote and rated, makes it answer questions the way ChatGPT does.
 
     **Going further.** Read Karpathy's post, then ask your agent to explain the `gpt` function line by line.
-    """)
-    return
-
-
-@app.cell
-def _(mo):
-    mo.md(r"""
-    A pattern nobody told it about: several names end in the same few letter groups, like *-ham* (bongham, wentham, bratham) and *-ton* (neston). Nobody wrote a rule that Massachusetts town names often end in *-ham* or *-ton* — the model found this on its own by counting which letters tend to follow which, the same way `count_next_letters` did in section 1, just with a neural network instead of a table of counts.
-    """)
-    return
-
-
-@app.cell
-def _(mo):
-    mo.md(r"""
-    Overall lower temp and more steps would create a name closest to mass town names.
-
-    At temperature = 1.0, the names are rougher than at 0.5: fewer look like real words, letter groups that don't belong together show up more often (*sharllon*, *pewock*, *cakeangn*, *boley*), and one sample is just a single letter, *a*. Raising the temperature made the model give its rarer, less likely next-letters more of a chance, so its choices stray further from what it learned.
-
-    At num_steps = 200, the names are worse rougher still, even though the temperature is back at a value closer to what trained names looked like: *chasong*, *martorton*, *furbifld*, *marm*. With only 200 steps instead of 1,000, the model has seen the town names fewer times, so it has learned fewer of the patterns, such as which letters tend to follow which and how names tend to end, that produced the better names.
     """)
     return
 
