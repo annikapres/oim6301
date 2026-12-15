@@ -1007,8 +1007,9 @@ def _(mo):
 @app.cell
 def _(county_names):
     TOOL_DESCRIPTION = (
-        "Returns the names of the Massachusetts counties in the database. "
-        "Call it before you name a county."
+        "Returns a list of words"
+        #"Returns the names of the Massachusetts counties in the database. "
+        #"Call it before you name a county."
     )
     counties_tool = {
         "name": "list_counties",
@@ -1082,6 +1083,18 @@ def _(mo):
     2. In a markdown cell, describe what the model did, and what that tells you about how an agent in your editor chooses its tools.
 
     **Going further.** Add a second tool, `towns_in`, that takes a county and returns its towns, so that a sentence naming only a town can be answered from the database.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    **2.** With `TOOL_DESCRIPTION` changed to `"Returns a list of words."`, the model still called `list_counties` on the first turn (`stop_reason: tool_use`), even though the description no longer says anything about counties. The tool's **name**, `list_counties`, still carried that meaning, so the model called it anyway.
+
+    What broke instead was the final answer: on the second turn the model did not return JSON. It replied that it could not fill in `price` and `county` because it only had a paraphrase of the buyer's sentence, not the original wording \u2014 a confused reply it did not give when the description was accurate.
+
+    This tells me an agent does not decide to use a tool from the description alone. The tool's name, and whatever is in the system instructions and the conversation so far, all feed into that choice. A vague description does not stop a tool from being called; it just makes the model less sure what to do with the result.
     """)
     return
 
