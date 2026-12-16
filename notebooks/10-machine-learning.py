@@ -889,6 +889,22 @@ def _(mo):
     return
 
 
+@app.cell
+def _():
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    My final project can predict weather of surf locations and see which days would be best for surfing based on wave height, wind speed, and tide conditions. It will be based on what the users skill level is and what day they are planning on surfing. It will use data from a weather/surf API to gather real-time and forecasted conditions, then apply a scoring algorithm that weighs these factors based on the user's skill level (beginner, intermediate, advanced, expert) to recommend the best surf days and times.
+
+
+    the baseline I would compare it with was the data it was getting from the API, make sure it makes sense with weather adn that the locations were accurate. I would test it to make sure that the calculations were accurate, when the meters converted to ft, adn does that make sense.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
