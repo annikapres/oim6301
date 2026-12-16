@@ -13,7 +13,7 @@
 
 import marimo
 
-__generated_with = "0.25.1"
+__generated_with = "0.24.2"
 app = marimo.App(width="medium", sql_output="polars")
 
 
@@ -217,6 +217,46 @@ def _(mo):
     return
 
 
+@app.cell
+def _(build_database):
+    _database = build_database()
+    _database.execute("DELETE FROM towns WHERE county = 'Norfolk'")
+    _database.execute("DELETE FROM counties WHERE name = 'Norfolk'")
+    _database.sql("""
+        SELECT (SELECT count(*) FROM towns) AS towns,
+               (SELECT count(*) FROM counties) AS counties
+    """).pl()
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    worked!
+    """)
+    return
+
+
+@app.cell
+def _(build_database, duckdb):
+    _database = build_database()
+    try:
+        _database.execute("UPDATE towns SET county = 'Atlantis' WHERE name = 'Wellesley'")
+        _message = "updated"
+    except duckdb.ConstraintException as _error:
+        _message = str(_error).splitlines()[0]
+    _message
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    Without a foreign key, `towns.county` would just be a column of text with no rule checking it against `counties.name`. The `UPDATE` would succeed, and Wellesley's `county` would be set to `'Atlantis'`, a county that does not exist anywhere in `counties`. Wellesley would still show up when you look at all towns, but any query that joins `towns` to `counties` to find Wellesley's population, towns count, etc. would simply fail to match it. Wellesley would silently become an orphan row, and nothing in the database would warn you.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -229,18 +269,15 @@ def _(mo):
     return
 
 
-@app.cell
-def _():
-    def find_wrong_counts(database):
-        return database.sql("""
-            SELECT c.name, c.towns AS stored_count, count(t.name) AS counted_towns
-            FROM counties AS c
-            LEFT JOIN towns AS t ON t.county = c.name
-            GROUP BY c.name, c.towns
-            HAVING c.towns <> count(t.name)
-        """).pl()
-
-    return (find_wrong_counts,)
+@app.function
+def find_wrong_counts(database):
+    return database.sql("""
+        SELECT c.name, c.towns AS stored_count, count(t.name) AS counted_towns
+        FROM counties AS c
+        LEFT JOIN towns AS t ON t.county = c.name
+        GROUP BY c.name, c.towns
+        HAVING c.towns <> count(t.name)
+    """).pl()
 
 
 @app.cell(hide_code=True)
@@ -252,7 +289,7 @@ def _(mo):
 
 
 @app.cell
-def _(build_database, duckdb, find_wrong_counts, mo):
+def _(build_database, duckdb, mo):
     _database = build_database()
     try:
         _database.execute("UPDATE towns SET county = 'Suffolk' WHERE name = 'Brookline'")
@@ -282,7 +319,7 @@ def _(mo):
 
 
 @app.cell
-def _(build_database, duckdb, find_wrong_counts, mo):
+def _(build_database, duckdb, mo):
     _database = build_database()
     try:
         _database.begin()
@@ -313,7 +350,7 @@ def _(mo):
 
 
 @app.cell
-def _(build_database, duckdb, find_wrong_counts, mo):
+def _(build_database, duckdb, mo):
     _database = build_database()
     try:
         _database.begin()
@@ -365,18 +402,15 @@ def _(mo):
     return
 
 
-@app.cell
-def _():
-    def find_town_with_fstring(database, town_name):
-        return database.sql(
-            f"SELECT name, county, population FROM towns WHERE name = '{town_name}'"
-        ).pl()
-
-    return (find_town_with_fstring,)
+@app.function
+def find_town_with_fstring(database, town_name):
+    return database.sql(
+        f"SELECT name, county, population FROM towns WHERE name = '{town_name}'"
+    ).pl()
 
 
 @app.cell
-def _(build_database, find_town_with_fstring):
+def _(build_database):
     find_town_with_fstring(build_database(), "Wellesley")
     return
 
@@ -390,7 +424,7 @@ def _(mo):
 
 
 @app.cell
-def _(build_database, find_town_with_fstring):
+def _(build_database):
     find_town_with_fstring(build_database(), "x' OR '1'='1")
     return
 
@@ -411,19 +445,16 @@ def _(mo):
     return
 
 
-@app.cell
-def _():
-    def find_town(database, town_name):
-        return database.sql(
-            "SELECT name, county, population FROM towns WHERE name = ?",
-            params=[town_name],
-        ).pl()
-
-    return (find_town,)
+@app.function
+def find_town(database, town_name):
+    return database.sql(
+        "SELECT name, county, population FROM towns WHERE name = ?",
+        params=[town_name],
+    ).pl()
 
 
 @app.cell
-def _(build_database, find_town):
+def _(build_database):
     find_town(build_database(), "x' OR '1'='1")
     return
 
