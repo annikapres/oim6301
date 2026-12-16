@@ -392,6 +392,57 @@ def _(mo):
     return
 
 
+@app.cell
+def _(build_database, duckdb, mo):
+    _database = build_database()
+    try:
+        _database.begin()
+        _database.execute("UPDATE towns SET county = 'Suffolk' WHERE name = 'Cambridge'")
+        _database.execute("UPDATE counties SET towns = towns - 1 WHERE name = 'Middlesex'")
+        _database.execute("UPDATE counties SET towns = towns + 1 WHERE name = 'Suffolk'")
+        _database.commit()
+        _message = "committed"
+    except duckdb.Error as _error:
+        _database.rollback()
+        _message = "rolled back: " + str(_error).splitlines()[0]
+    mo.vstack([
+        _message,
+        find_wrong_counts(_database),
+        _database.sql("SELECT name, towns FROM counties WHERE name IN ('Middlesex', 'Suffolk')").pl(),
+    ])
+    return
+
+
+@app.cell
+def _(build_database, duckdb, mo):
+    _database = build_database()
+    try:
+        _database.begin()
+        _database.execute("UPDATE towns SET county = 'Suffolk' WHERE name = 'Cambridge'")
+        _database.execute("UPDATE counties SET towns = towns - 1 WHERE name = 'Middlesex'")
+        _database.execute("UPDATE counties SET towns = towns + 1 WHERE name = 'Suffolk'")
+        _database.execute("UPDATE towns SET population = 0 WHERE name = 'Cambridge'")
+        _database.commit()
+        _message = "committed"
+    except duckdb.Error as _error:
+        _database.rollback()
+        _message = "rolled back: " + str(_error).splitlines()[0]
+    mo.vstack([
+        _message,
+        _database.sql("SELECT name, county FROM towns WHERE name = 'Cambridge'").pl(),
+        _database.sql("SELECT name, towns FROM counties WHERE name IN ('Middlesex', 'Suffolk')").pl(),
+    ])
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    A change that makes more than one statement is placing an order at Babson Bean Cafe. If `menu_items` keeps a `stock_count` for each item, the same way `counties` keeps a `towns` count, then placing an order takes two statements: insert the new row into `orders`, and subtract one from `stock_count` in `menu_items` for that item. If only the first statement ran, the order would exist but the stock count would be wrong, the same problem Brookline's move had before it used a transaction.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -482,6 +533,11 @@ def _(mo):
 
     **Going further.** Put a dropdown of the counties above your function with `mo.ui.dropdown`, so that a user picks a county and sees its towns.
     """)
+    return
+
+
+@app.cell
+def _():
     return
 
 
