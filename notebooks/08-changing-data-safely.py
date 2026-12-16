@@ -537,7 +537,53 @@ def _(mo):
 
 
 @app.cell
-def _():
+def _(build_database):
+    def find_towns_in(database, county_name):
+        return database.sql(
+            """
+            SELECT name, average_single_family_bill_dollars
+            FROM towns
+            WHERE county = ?
+            ORDER BY average_single_family_bill_dollars DESC
+            """,
+            params=[county_name],
+        ).pl()
+
+
+    find_towns_in(build_database(), "Norfolk")
+    return (find_towns_in,)
+
+
+@app.cell
+def _(build_database, find_towns_in):
+    find_towns_in(build_database(), "Norfolk' OR '1'='1")
+    return
+
+
+@app.cell
+def _(build_database):
+    def find_towns_in_unsafe(database, county_name):
+        return database.sql(
+            f"""
+            SELECT name, average_single_family_bill_dollars
+            FROM towns
+            WHERE county = '{county_name}'
+            ORDER BY average_single_family_bill_dollars DESC
+            """
+        ).pl()
+
+
+    find_towns_in_unsafe(build_database(), "Norfolk")
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    This version is **not** safe from SQL injection. The county name is dropped straight into the query text with an f-string (`'{county_name}'`), the same way `find_town_with_fstring` was. If someone passed in `Norfolk' OR '1'='1`, the quote in that text would close the string early and change the query's meaning, returning every town instead of none.
+
+    You can tell from the code alone, without running it: a query is unsafe whenever a value is pasted into the SQL text itself (an f-string or plain string concatenation). It is safe only when the value is kept out of the text and passed separately, as a `?` placeholder with a `params=[...]` list. This answer used no `?`, so it belongs in the unsafe column.
+    """)
     return
 
 
